@@ -1,0 +1,11 @@
+{
+  "private": true,
+  "scripts": {
+    "format": "prettier --write --ignore-unknown \"robots.txt\" \"sitemap.xml\" \".gitignore\"",
+    "format:check": "prettier --check --ignore-unknown \"robots.txt\" \"sitemap.xml\" \".gitignore\""
+  },
+  "devDependencies": {
+    "@prettier/plugin-xml": "^3.4.2",
+    "prettier": "^3.8.1"
+  }
+}

@@ -1,0 +1,5 @@
+{
+  "endOfLine": "crlf",
+  "plugins": ["@prettier/plugin-xml"],
+  "xmlWhitespaceSensitivity": "ignore"
+}

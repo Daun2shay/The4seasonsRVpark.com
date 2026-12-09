@@ -1,1 +1,4 @@
-ddd
+User-agent: *
+Allow: /
+
+Sitemap: https://the4seasonsrvpark.com/sitemap.xml
