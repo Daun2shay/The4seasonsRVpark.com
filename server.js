@@ -479,6 +479,19 @@ app.patch("/api/admin/users/:id", wrap(async (req, res) => {
   res.json({ user: users.view(updated) });
 }));
 
+// Delete an account. Staff can delete guests; only owners can delete staff.
+app.delete("/api/admin/users/:id", wrap(async (req, res) => {
+  const target = await users.findById(Number(req.params.id));
+  if (!target) return res.status(404).json({ error: "Not found." });
+  if (!canManage(req.session, target.role)) return res.status(403).json({ error: "Only an owner can delete staff." });
+  if (target.id === req.session.userId) return res.status(400).json({ error: "You can't delete your own login." });
+  if (target.role === "owner" && target.active && (await users.activeOwnerCount()) <= 1 && !auth.builtInOwnerConfigured()) {
+    return res.status(400).json({ error: "This is the last owner login. Add another owner first." });
+  }
+  await users.remove(target.id);
+  res.json({ ok: true });
+}));
+
 app.post("/api/admin/users/:id/invite", wrap(async (req, res) => {
   const user = await users.findById(Number(req.params.id));
   if (!user || user.role !== "guest") return res.status(404).json({ error: "Not found." });

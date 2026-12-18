@@ -285,6 +285,17 @@ async function run() {
     assert.equal(st.monthly.reduce((a, m) => a + m.siteNights, 0), st.totals.siteNights);
     ok(step);
 
+    step = "deleting a guest keeps their reservations but removes the account and logins";
+    await auth.createLoginLink(acct.id, "login");
+    await users.remove(acct.id);
+    assert.equal(await users.findById(acct.id), null);
+    const [[kept]] = await pool.query("SELECT status, user_id FROM reservations WHERE id = ?", [mineRow.id]);
+    assert.equal(kept.status, "confirmed");
+    assert.equal(kept.user_id, null);
+    const [[tok]] = await pool.query("SELECT COUNT(*) AS n FROM login_tokens WHERE user_id = ?", [acct.id]);
+    assert.equal(Number(tok.n), 0);
+    ok(step);
+
     step = "site rules: 1-38 only, no sewer guests on 3-5, no double-booking a site";
     const n5 = addDays(night, 60);
     const mk = async (arrival, departure, needsSewer) => {

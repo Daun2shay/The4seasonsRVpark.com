@@ -4,6 +4,29 @@
   let guests = [];
   let staff = [];
 
+  // Delete box at the bottom of a guest/staff panel.
+  function deleteBox(u, what) {
+    return `<div class="cancel-box">
+      <strong>Delete this ${what}</strong>
+      <p class="muted">${what === "guest"
+        ? "Removes their account and login for good. Their reservations stay on the books, just no longer tied to an account."
+        : "Removes their login for good. They're logged out right away. To lock them out for now instead, untick \"Login is on\"."}</p>
+      <button type="button" class="btn btn--danger" id="u-delete">Delete ${esc(u.firstName)} ${esc(u.lastName)}</button>
+    </div>`;
+  }
+
+  function wireDelete(u, reload) {
+    $("#u-delete")?.addEventListener("click", async (e) => {
+      if (!confirm(`Delete ${u.firstName} ${u.lastName} (${u.email}) for good? This can't be undone.`)) return;
+      e.target.disabled = true;
+      try {
+        await api(`/api/admin/users/${u.id}`, { method: "DELETE" });
+        drawer.close();
+        reload().catch(showError);
+      } catch (err) { drawerError(err); e.target.disabled = false; }
+    });
+  }
+
   // ----------------------------------------------------------- guests
   panels.guests = async () => {
     const q = $("#g-q").value.trim();
@@ -77,7 +100,8 @@
         <button type="button" class="btn btn--outline" id="u-book">Book a stay</button>`}
       </div>
       <div id="u-result"></div>
-      ${isNew ? "" : `<h3>Stays</h3><div id="u-stays" class="muted">Loading…</div>`}`;
+      ${isNew ? "" : `<h3>Stays</h3><div id="u-stays" class="muted">Loading…</div>${deleteBox(u, "guest")}`}`;
+    if (!isNew) wireDelete(u, panels.guests);
 
     $("#u-save").addEventListener("click", async (e) => {
       e.target.disabled = true;
@@ -160,8 +184,10 @@
         <button type="button" class="btn" id="u-save">${isNew ? "Add and make password" : "Save"}</button>
         ${isNew ? "" : `<button type="button" class="btn btn--outline" id="u-reset">Reset password</button>`}
       </div>
-      <div id="u-result"></div>`;
+      <div id="u-result"></div>
+      ${!isNew && me.userId !== u.id ? deleteBox(u, "staff login") : ""}`;
     if (!isNew && me.userId === u.id) { $("#u-role").disabled = true; $("#u-active").disabled = true; }
+    if (!isNew) wireDelete(u, panels.staff);
 
     const body = () => ({ firstName: $("#u-first").value, lastName: $("#u-last").value, email: $("#u-email").value, phone: $("#u-phone").value, role: $("#u-role").value });
     $("#u-save").addEventListener("click", async (e) => {
