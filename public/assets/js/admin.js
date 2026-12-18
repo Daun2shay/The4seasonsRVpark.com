@@ -216,7 +216,10 @@
     $("#drawer-body").innerHTML = `
       <h2>${esc(r.firstName)} ${esc(r.lastName)}</h2>
       ${r.status === "confirmed" ? `<div class="checkin-big">${checkBox(r)}</div>` : ""}
-      <label>Site number<input type="text" id="d-site" maxlength="10" value="${esc(r.siteNumber || "")}" placeholder="e.g. 12"></label>
+      <label>Site
+        <select id="d-site" ${r.status === "confirmed" ? "" : "disabled"}><option value="${esc(r.siteNumber || "")}">${r.siteNumber ? `Site ${esc(r.siteNumber)}` : "No site yet"}</option></select>
+      </label>
+      <p class="muted" id="d-site-note"></p>
       ${r.smsOptIn ? `<p class="muted">The guest gets a text when you assign or change their site.</p>` : ""}
       <label>Private notes<textarea id="d-notes">${esc(r.adminNotes || "")}</textarea></label>
       <p class="form-error" id="d-error" hidden></p>
@@ -228,7 +231,7 @@
 
     $("#d-save").addEventListener("click", async () => {
       try {
-        await api(`/api/admin/reservations/${r.id}`, { method: "PATCH", body: JSON.stringify({ siteNumber: $("#d-site").value, adminNotes: $("#d-notes").value }) });
+        await api(`/api/admin/reservations/${r.id}`, { method: "PATCH", body: JSON.stringify({ ...(r.status === "confirmed" ? { siteNumber: $("#d-site").value } : {}), adminNotes: $("#d-notes").value }) });
         drawer.close();
         refresh();
       } catch (err) { drawerError(err); }
@@ -245,6 +248,17 @@
       } catch (err) { drawerError(err); e.target.disabled = false; }
     });
     drawer.showModal();
+    if (r.status === "confirmed") {
+      api(`/api/admin/reservations/${r.id}/sites`).then((o) => {
+        const free = o.sites.filter((x) => x.free);
+        const busy = o.sites.filter((x) => !x.free);
+        const opt = (x) => `<option value="${x.number}" ${String(x.number) === r.siteNumber ? "selected" : ""} ${x.free ? "" : "disabled"}>Site ${x.number}${x.sewer ? "" : " (no sewer)"}${x.free ? "" : ` — ${esc(x.reason)}`}</option>`;
+        $("#d-site").innerHTML = `<option value="" ${r.siteNumber ? "" : "selected"}>No site yet</option>
+          <optgroup label="Free ${short(r.arrival)}–${short(r.departure)}${o.needsSewer ? ", with sewer" : ""}">${free.map(opt).join("")}</optgroup>
+          ${busy.length ? `<optgroup label="Not available">${busy.map(opt).join("")}</optgroup>` : ""}`;
+        $("#d-site-note").textContent = `${free.length} site${free.length === 1 ? "" : "s"} free for all ${r.nights} night${r.nights === 1 ? "" : "s"}${o.needsSewer ? " (sewer sites only)" : ""}.`;
+      }).catch(() => {});
+    }
     api(`/api/admin/reservations/${r.id}/messages`).then(({ messages }) => {
       const label = { sent: "sent", failed: "FAILED", skipped: "not sent" };
       $("#d-messages").innerHTML = messages.length ? `<ul class="msg-list">${messages.map((m) => `<li>${esc(when(m.created_at))} · ${m.channel === "sms" ? "Text" : "Email"} · ${esc(m.kind.replace("_", " "))} · <strong>${label[m.status]}</strong>${m.status !== "sent" && m.detail ? ` (${esc(m.detail)})` : ""}</li>`).join("")}</ul>` : "None yet.";

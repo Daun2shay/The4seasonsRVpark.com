@@ -6,7 +6,8 @@ const helmet = require("helmet");
 const { rateLimit } = require("express-rate-limit");
 
 const config = require("./lib/config");
-const { pool, migrate } = require("./lib/db");
+const { pool, migrate, withBookingLock } = require("./lib/db");
+const sites = require("./lib/sites");
 const { calendar, bookedCounts } = require("./lib/availability");
 const { addDays, isValidDate, todayIn, nightsBetween } = require("./lib/dates");
 const { RATES, REGULAR } = require("./lib/pricing");
@@ -350,14 +351,43 @@ app.patch("/api/admin/reservations/:id", wrap(async (req, res) => {
   const r = await R.findById(Number(req.params.id));
   if (!r) return res.status(404).json({ error: "Not found." });
   const b = req.body || {};
-  const site = typeof b.siteNumber === "string" ? b.siteNumber.trim().slice(0, 10) : r.site_number;
   const notes = typeof b.adminNotes === "string" ? b.adminNotes.slice(0, 5000) : r.admin_notes;
-  await pool.query("UPDATE reservations SET site_number = ?, admin_notes = ? WHERE id = ?", [site || null, notes || null, r.id]);
+  if (b.siteNumber !== undefined) {
+    const site = sites.normalize(b.siteNumber);
+    // Locked so two people can't put different guests on the same site at once.
+    await withBookingLock(async (conn) => {
+      const [[fresh]] = await conn.query("SELECT * FROM reservations WHERE id = ?", [r.id]);
+      if (site !== null && fresh.status !== "confirmed") throw new BookingError("Only active reservations can get a site.", 409);
+      if (site !== fresh.site_number) await sites.checkAssignment(conn, fresh, site);
+      await conn.query("UPDATE reservations SET site_number = ?, admin_notes = ? WHERE id = ?", [site, notes || null, r.id]);
+    });
+  } else {
+    await pool.query("UPDATE reservations SET admin_notes = ? WHERE id = ?", [notes || null, r.id]);
+  }
   const updated = await R.findById(r.id);
   if (updated.site_number && updated.site_number !== r.site_number) {
     notify.siteAssigned(updated).catch((e) => console.error("Site text failed:", e.message));
   }
   res.json(adminView(updated));
+}));
+
+// Which sites this guest can go on (free those nights, sewer if needed).
+app.get("/api/admin/reservations/:id/sites", wrap(async (req, res) => {
+  const r = await R.findById(Number(req.params.id));
+  if (!r) return res.status(404).json({ error: "Not found." });
+  res.json({ current: r.site_number, needsSewer: !!r.needs_sewer, sites: await sites.optionsFor(pool, r) });
+}));
+
+// Calendar for every site: confirmed stays in [from, from + days).
+app.get("/api/admin/sites", wrap(async (req, res) => {
+  const from = isValidDate(req.query.from) ? req.query.from : todayIn(config.park.timeZone);
+  const days = Math.min(Math.max(Number(req.query.days) || 14, 1), 62);
+  const to = addDays(from, days);
+  const [rows] = await pool.query(
+    "SELECT * FROM reservations WHERE status = 'confirmed' AND arrival < ? AND departure > ? ORDER BY arrival, id",
+    [to, from],
+  );
+  res.json({ from, days, today: todayIn(config.park.timeZone), sites: sites.SITES, stays: rows.map(adminView) });
 }));
 
 app.post("/api/admin/reservations/:id/checkin", wrap(async (req, res) => {

@@ -31,6 +31,7 @@ const users = require("../lib/users");
 const auth = require("../lib/auth");
 const notify = require("../lib/notify");
 const stats = require("../lib/stats");
+const sites = require("../lib/sites");
 const ACCT = "acct-test@example.com";
 
 const created = [];
@@ -282,6 +283,33 @@ async function run() {
     assert.ok(st.totals.stays >= 3);
     assert.ok(st.monthly.length >= 1);
     assert.equal(st.monthly.reduce((a, m) => a + m.siteNights, 0), st.totals.siteNights);
+    ok(step);
+
+    step = "site rules: 1-38 only, no sewer guests on 3-5, no double-booking a site";
+    const n5 = addDays(night, 60);
+    const mk = async (arrival, departure, needsSewer) => {
+      const out = await R.createReservation({ arrival, departure, rigLengthFt: 40, needsSewer, rateType: "regular", ...guest, agreePolicy: true });
+      const [[row]] = await pool.query("SELECT * FROM reservations WHERE code = ?", [out.code]);
+      created.push(row.id);
+      return row;
+    };
+    const a = await mk(n5, addDays(n5, 3), true);
+    const b = await mk(addDays(n5, 2), addDays(n5, 5), false);
+    const c = await mk(addDays(n5, 3), addDays(n5, 4), true);
+    await assert.rejects(sites.checkAssignment(pool, a, "39"), /numbered 1 to 38/);
+    await assert.rejects(sites.checkAssignment(pool, a, "4"), /no sewer/);
+    await sites.checkAssignment(pool, b, "4"); // no-sewer guest is fine on 4
+    await sites.checkAssignment(pool, a, "20");
+    await pool.query("UPDATE reservations SET site_number = '20' WHERE id = ?", [a.id]);
+    await assert.rejects(sites.checkAssignment(pool, b, "20"), /taken by/); // overlaps night 2
+    await sites.checkAssignment(pool, c, "20"); // arrives on a's checkout day: OK
+    const opts = await sites.optionsFor(pool, b);
+    assert.equal(opts.length, 38);
+    assert.equal(opts.find((o) => o.number === 20).free, false);
+    assert.equal(opts.find((o) => o.number === 4).free, true);
+    const optsA = await sites.optionsFor(pool, a);
+    assert.deepEqual(optsA.filter((o) => !o.free).map((o) => o.number), [3, 4, 5]);
+    assert.equal(sites.normalize(" #07 "), "7");
     ok(step);
     fakeStripe.isConfigured = () => true;
 

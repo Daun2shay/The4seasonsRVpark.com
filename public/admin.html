@@ -10,6 +10,7 @@
   <script src="/assets/js/admin.js" defer></script>
   <script src="/assets/js/admin-users.js" defer></script>
   <script src="/assets/js/admin-stats.js" defer></script>
+  <script src="/assets/js/admin-sites.js" defer></script>
 </head>
 <body class="page">
   <header class="topbar">
@@ -57,6 +58,7 @@
 
       <div class="tabs" role="tablist">
         <button class="tab is-active" role="tab" data-tab="today">Today</button>
+        <button class="tab" role="tab" data-tab="sites">Sites</button>
         <button class="tab" role="tab" data-tab="reservations">Reservations</button>
         <button class="tab" role="tab" data-tab="guests">Guests</button>
         <button class="tab" role="tab" data-tab="staff" hidden>Staff</button>
@@ -90,6 +92,29 @@
         <div class="card">
           <h3>Staying over</h3>
           <div id="today-staying"></div>
+        </div>
+      </div>
+
+      <!-- Sites: one calendar row per site -->
+      <div class="panel" data-panel="sites" hidden>
+        <div class="card">
+          <div class="admin-head">
+            <h2>Sites</h2>
+            <div class="filters">
+              <button class="btn btn--small btn--outline" id="sites-prev" aria-label="Earlier">‹ 7 days</button>
+              <input type="date" id="sites-from" aria-label="Start date">
+              <button class="btn btn--small btn--outline" id="sites-today">Today</button>
+              <button class="btn btn--small btn--outline" id="sites-next" aria-label="Later">7 days ›</button>
+            </div>
+          </div>
+          <div id="unassigned"></div>
+          <div class="sitecal-wrap"><div class="sitecal" id="sitecal"></div></div>
+          <p class="muted sitecal-legend">
+            <span class="key key--stay"></span> Staying
+            <span class="key key--in"></span> Checked in
+            <span class="key key--nosewer"></span> No sewer (sites 3, 4, 5)
+            · Click a stay to open it, or an empty day to see who could go there.
+          </p>
         </div>
       </div>
 
