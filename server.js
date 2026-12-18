@@ -186,14 +186,19 @@ app.post("/api/me/password", loginLimiter, auth.requireStaff, wrap(async (req, r
 // way so it can't be used to find out who has an account.
 app.post("/api/account/login-link", loginLimiter, wrap(async (req, res) => {
   const user = await users.findByEmail(req.body?.email);
-  if (user && user.role === "guest" && user.active) {
+  if (user && user.active) {
     const [[recent]] = await pool.query(
-      "SELECT COUNT(*) AS n FROM login_tokens WHERE user_id = ? AND created_at > UTC_TIMESTAMP() - INTERVAL 1 MINUTE",
+      "SELECT COUNT(*) AS n FROM messages WHERE user_id = ? AND kind IN ('login_link','staff_hint') AND created_at > UTC_TIMESTAMP() - INTERVAL 1 MINUTE",
       [user.id],
     );
-    if (Number(recent.n) === 0) {
+    if (Number(recent.n) > 0) {
+      // Asked within the last minute: don't send another.
+    } else if (user.role === "guest") {
       const url = await auth.createLoginLink(user.id, "login");
       await notify.email("login_link", user.email, () => mailer.sendLoginLink(user, url, "login"), { userId: user.id });
+    } else {
+      // Staff and owners log in with a password at /admin; tell them so.
+      await notify.email("staff_hint", user.email, () => mailer.sendStaffHint(user, `${config.publicUrl}/admin`), { userId: user.id });
     }
   }
   res.json({ ok: true, emailOn: mailer.isConfigured() });
