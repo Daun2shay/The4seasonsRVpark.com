@@ -4,72 +4,206 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
-  <title>Reservations admin | The 4 Seasons RV Park</title>
+  <title>Front desk | The 4 Seasons RV Park</title>
   <link rel="stylesheet" href="/assets/css/site.css">
   <link rel="stylesheet" href="/assets/css/admin.css">
   <script src="/assets/js/admin.js" defer></script>
+  <script src="/assets/js/admin-users.js" defer></script>
+  <script src="/assets/js/admin-stats.js" defer></script>
 </head>
 <body class="page">
   <header class="topbar">
     <div class="wrap topbar__inner">
       <a class="brand" href="/">
         <span class="brand__mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
-        <span class="brand__name">The 4 Seasons <small>Reservations admin</small></span>
+        <span class="brand__name">The 4 Seasons <small>Front desk</small></span>
       </a>
-      <nav class="nav"><button class="btn btn--small btn--outline" id="logout" hidden>Log out</button></nav>
+      <nav class="nav">
+        <span class="muted" id="whoami"></span>
+        <button class="btn btn--small btn--outline" id="logout" hidden>Log out</button>
+      </nav>
     </div>
   </header>
 
   <main class="page__main">
+    <!-- Login -->
     <section class="narrow" id="login-view" hidden>
       <form class="card" id="login-form">
-        <h1>Admin login</h1>
-        <label>Username<input type="text" name="username" autocomplete="username" required></label>
+        <h1>Staff login</h1>
+        <label>Email<input type="text" name="login" autocomplete="username" required></label>
         <label>Password<input type="password" name="password" autocomplete="current-password" required></label>
         <p class="form-error" id="login-error" role="alert" hidden></p>
         <button class="btn btn--block" type="submit">Log in</button>
+        <p class="muted center">Guests: <a href="/account">log in here</a>.</p>
+      </form>
+    </section>
+
+    <!-- First login / change password -->
+    <section class="narrow" id="password-view" hidden>
+      <form class="card" id="password-form">
+        <h1>Choose your password</h1>
+        <p class="muted" id="pw-intro">Pick a password only you know. At least 10 characters.</p>
+        <label id="pw-current-wrap">Current password<input type="password" name="currentPassword" autocomplete="current-password"></label>
+        <label>New password<input type="password" name="newPassword" autocomplete="new-password" minlength="10" required></label>
+        <label>New password again<input type="password" name="confirm" autocomplete="new-password" minlength="10" required></label>
+        <p class="form-error" id="pw-error" role="alert" hidden></p>
+        <button class="btn btn--block" type="submit">Save password</button>
+        <button class="btn btn--block btn--outline" type="button" id="pw-cancel" hidden>Cancel</button>
       </form>
     </section>
 
     <section class="wrap" id="admin-view" hidden>
       <div class="banner" id="status-banner" hidden></div>
 
-      <div class="card">
-        <div class="admin-head">
-          <h2>Sites booked — next 30 nights</h2>
-          <p class="muted" id="occ-legend"></p>
-        </div>
-        <div class="occ" id="occ"></div>
+      <div class="tabs" role="tablist">
+        <button class="tab is-active" role="tab" data-tab="today">Today</button>
+        <button class="tab" role="tab" data-tab="reservations">Reservations</button>
+        <button class="tab" role="tab" data-tab="guests">Guests</button>
+        <button class="tab" role="tab" data-tab="staff" hidden>Staff</button>
+        <button class="tab" role="tab" data-tab="stats">Stats</button>
+        <span class="tabs__spacer"></span>
+        <button class="btn btn--small" id="new-booking">+ New booking</button>
+        <button class="btn btn--small btn--outline" id="change-pw" hidden>My password</button>
       </div>
 
-      <div class="card">
-        <div class="admin-head">
-          <h2>Reservations</h2>
-          <div class="filters">
-            <select id="f-status" aria-label="Show">
-              <option value="active">Upcoming &amp; current</option>
-              <option value="past">Past stays</option>
-              <option value="cancelled">Cancelled</option>
-              <option value="pending">Unpaid (in checkout)</option>
-              <option value="expired">Unpaid (abandoned)</option>
-              <option value="all">All</option>
-            </select>
-            <input type="date" id="f-date" aria-label="On site this night">
-            <input type="search" id="f-q" placeholder="Name, email, phone or code" aria-label="Search">
+      <!-- Today -->
+      <div class="panel" data-panel="today">
+        <div class="card">
+          <div class="admin-head">
+            <h2 id="today-title">Today</h2>
+            <div class="filters">
+              <button class="btn btn--small btn--outline" id="today-prev" aria-label="Previous day">‹</button>
+              <input type="date" id="today-date" aria-label="Day">
+              <button class="btn btn--small btn--outline" id="today-next" aria-label="Next day">›</button>
+            </div>
+          </div>
+          <p class="muted" id="today-summary"></p>
+        </div>
+        <div class="card">
+          <h3>Arriving</h3>
+          <div id="today-arrivals"></div>
+        </div>
+        <div class="card">
+          <h3>Leaving</h3>
+          <div id="today-departures"></div>
+        </div>
+        <div class="card">
+          <h3>Staying over</h3>
+          <div id="today-staying"></div>
+        </div>
+      </div>
+
+      <!-- Reservations -->
+      <div class="panel" data-panel="reservations" hidden>
+        <div class="card">
+          <div class="admin-head">
+            <h2>Sites booked — next 30 nights</h2>
+            <p class="muted" id="occ-legend"></p>
+          </div>
+          <div class="occ" id="occ"></div>
+        </div>
+
+        <div class="card">
+          <div class="admin-head">
+            <h2>Reservations</h2>
+            <div class="filters">
+              <select id="f-status" aria-label="Show">
+                <option value="active">Upcoming &amp; current</option>
+                <option value="past">Past stays</option>
+                <option value="cancelled">Cancelled</option>
+                <option value="pending">Unpaid (in checkout)</option>
+                <option value="expired">Unpaid (abandoned)</option>
+                <option value="all">All</option>
+              </select>
+              <input type="date" id="f-date" aria-label="On site this night">
+              <input type="search" id="f-q" placeholder="Name, email, phone, code or site" aria-label="Search">
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table class="table">
+              <thead>
+                <tr><th>In</th><th>Guest</th><th>Stay</th><th>Rig</th><th>Sewer</th><th>Rate</th><th>Amount</th><th>Site</th><th>Status</th></tr>
+              </thead>
+              <tbody id="rows"></tbody>
+            </table>
+          </div>
+          <p class="muted" id="count"></p>
+        </div>
+      </div>
+
+      <!-- Guests -->
+      <div class="panel" data-panel="guests" hidden>
+        <div class="card">
+          <div class="admin-head">
+            <h2>Guest accounts</h2>
+            <div class="filters">
+              <input type="search" id="g-q" placeholder="Name, email or phone" aria-label="Search guests">
+              <button class="btn btn--small" id="g-add">+ Add guest</button>
+            </div>
+          </div>
+          <p class="muted">Guests can't sign themselves up. Add them here and they get an email link to their account, where they can see and cancel their stays.</p>
+          <div class="table-wrap">
+            <table class="table">
+              <thead><tr><th>Name</th><th>Email</th><th>Phone</th><th>Rig</th><th>Texts</th><th>Stays</th><th>Last login</th></tr></thead>
+              <tbody id="g-rows"></tbody>
+            </table>
           </div>
         </div>
-        <div class="table-wrap">
-          <table class="table">
-            <thead>
-              <tr><th>Code</th><th>Guest</th><th>Stay</th><th>Rig</th><th>Sewer</th><th>Rate</th><th>Paid</th><th>Site</th><th>Status</th></tr>
-            </thead>
-            <tbody id="rows"></tbody>
-          </table>
+      </div>
+
+      <!-- Staff (owners only) -->
+      <div class="panel" data-panel="staff" hidden>
+        <div class="card">
+          <div class="admin-head">
+            <h2>Staff logins</h2>
+            <button class="btn btn--small" id="s-add">+ Add staff</button>
+          </div>
+          <p class="muted"><strong>Owner</strong>: everything, including staff logins. <strong>Staff</strong>: check guests in, assign sites, book and edit reservations, manage guest accounts.</p>
+          <div class="table-wrap">
+            <table class="table">
+              <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Status</th><th>Last login</th></tr></thead>
+              <tbody id="s-rows"></tbody>
+            </table>
+          </div>
         </div>
-        <p class="muted" id="count"></p>
+      </div>
+
+      <!-- Stats -->
+      <div class="panel" data-panel="stats" hidden>
+        <div class="card">
+          <div class="admin-head">
+            <h2>How the park is doing</h2>
+            <p class="muted" id="st-range"></p>
+          </div>
+          <div class="kpis" id="st-kpis"></div>
+        </div>
+        <div class="card">
+          <div class="admin-head">
+            <h3>Occupancy by month</h3>
+            <button class="btn btn--small btn--outline" data-table-toggle="st-occ">Show table</button>
+          </div>
+          <p class="muted">Share of the 38 sites filled each night, averaged over the month. Lighter bars are months still ahead (booked so far).</p>
+          <div class="chart" id="st-occ"></div>
+        </div>
+        <div class="card">
+          <div class="admin-head">
+            <h3>Revenue by month</h3>
+            <button class="btn btn--small btn--outline" data-table-toggle="st-rev">Show table</button>
+          </div>
+          <p class="muted">Booked amount minus refunds, counted in the month the nights fall in. Includes stays paid at check-in.</p>
+          <div class="chart" id="st-rev"></div>
+        </div>
+        <div class="grid-2">
+          <div class="card"><h3>Rig lengths</h3><div class="hbars" id="st-rigs"></div></div>
+          <div class="card"><h3>Length of stay</h3><div class="hbars" id="st-lengths"></div></div>
+          <div class="card"><h3>Rate used</h3><div class="hbars" id="st-rates"></div></div>
+          <div class="card"><h3>Arrival day</h3><div class="hbars" id="st-weekdays"></div></div>
+        </div>
       </div>
     </section>
   </main>
+
+  <div class="tip" id="tip" role="tooltip" hidden></div>
 
   <dialog class="drawer" id="drawer">
     <form method="dialog" class="drawer__inner" id="drawer-form">

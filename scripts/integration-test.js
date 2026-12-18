@@ -17,10 +17,21 @@ const fakeStripe = {
 };
 require.cache[path.join(__dirname, "..", "lib", "stripe.js")] = { id: "stripe", filename: "stripe", loaded: true, exports: fakeStripe };
 
+// ---- fake Twilio: records texts instead of sending them
+const texts = [];
+const realSms = require("../lib/sms");
+const fakeSms = { ...realSms, isConfigured: () => true, send: async (to, body) => { texts.push({ to, body }); return `SM_fake_${texts.length}`; } };
+require.cache[path.join(__dirname, "..", "lib", "sms.js")].exports = fakeSms;
+
 const config = require("../lib/config");
 const { pool, migrate } = require("../lib/db");
 const { addDays, todayIn } = require("../lib/dates");
 const R = require("../lib/reservations");
+const users = require("../lib/users");
+const auth = require("../lib/auth");
+const notify = require("../lib/notify");
+const stats = require("../lib/stats");
+const ACCT = "acct-test@example.com";
 
 const created = [];
 const today = todayIn(config.park.timeZone);
@@ -165,14 +176,134 @@ async function run() {
     fakeStripe.isConfigured = () => true;
     ok(step);
 
+    // ------------------------------------------------ accounts & texts
+    fakeStripe.isConfigured = () => false;
+    const night4 = addDays(night, 40);
+
+    step = "staff makes a guest account; earlier bookings with that email join it";
+    const early = await R.createReservation({ arrival: night4, departure: addDays(night4, 2), rigLengthFt: 35, needsSewer: false, rateType: "regular",
+      ...guest, email: ACCT, agreePolicy: true });
+    const [[earlyRow]] = await pool.query("SELECT * FROM reservations WHERE code = ?", [early.code]);
+    created.push(earlyRow.id);
+    assert.equal(earlyRow.user_id, null);
+    const acct = await users.create({ role: "guest", email: ACCT.toUpperCase(), firstName: "Acct", lastName: "Test", phone: "308-555-0101", smsOptIn: true });
+    assert.equal(acct.email, ACCT);
+    assert.equal(acct.phone, "(308) 555-0101");
+    const [[linked]] = await pool.query("SELECT user_id FROM reservations WHERE id = ?", [earlyRow.id]);
+    assert.equal(linked.user_id, acct.id);
+    await assert.rejects(users.create({ role: "guest", email: ACCT, firstName: "A", lastName: "B" }), /already an account/);
+    ok(step);
+
+    step = "guest login link works exactly once";
+    const url = await auth.createLoginLink(acct.id, "login");
+    const secret = url.split("/").pop();
+    const who = await auth.redeemLoginLink(secret);
+    assert.equal(who.id, acct.id);
+    assert.equal(await auth.redeemLoginLink(secret), null);
+    assert.equal(await auth.redeemLoginLink("x".repeat(43)), null);
+    ok(step);
+
+    step = "a guest's new booking is tied to their account and texted (opted in)";
+    texts.length = 0;
+    const mine = await R.createReservation({ arrival: addDays(night4, 5), departure: addDays(night4, 7), rigLengthFt: 35, needsSewer: true, rateType: "regular",
+      ...guest, email: ACCT, phone: "3085550101", agreePolicy: true, smsOptIn: true }, { userId: acct.id });
+    let [[mineRow]] = await pool.query("SELECT * FROM reservations WHERE code = ?", [mine.code]);
+    created.push(mineRow.id);
+    assert.equal(mineRow.user_id, acct.id);
+    assert.equal(mineRow.sms_opt_in, 1);
+    await new Promise((r) => setTimeout(r, 300)); // notify runs in the background
+    assert.equal(texts.length, 1);
+    assert.equal(texts[0].to, "+13085550101");
+    assert.match(texts[0].body, /you're booked/);
+    const [[logged]] = await pool.query("SELECT * FROM messages WHERE reservation_id = ? AND channel = 'sms'", [mineRow.id]);
+    assert.equal(logged.status, "sent");
+    ok(step);
+
+    step = "no texts without opt-in";
+    texts.length = 0;
+    const quiet = await R.createReservation({ arrival: addDays(night4, 5), departure: addDays(night4, 6), rigLengthFt: 35, needsSewer: true, rateType: "regular",
+      ...guest, agreePolicy: true });
+    const [[quietRow]] = await pool.query("SELECT * FROM reservations WHERE code = ?", [quiet.code]);
+    created.push(quietRow.id);
+    await new Promise((r) => setTimeout(r, 300));
+    assert.equal(texts.length, 0);
+    ok(step);
+
+    step = "assigning a site texts it once; changing it texts again";
+    await pool.query("UPDATE reservations SET site_number = '12' WHERE id = ?", [mineRow.id]);
+    await notify.siteAssigned(await R.findById(mineRow.id));
+    await notify.siteAssigned(await R.findById(mineRow.id));
+    assert.equal(texts.length, 1);
+    assert.match(texts[0].body, /site is #12/);
+    await pool.query("UPDATE reservations SET site_number = '14' WHERE id = ?", [mineRow.id]);
+    await notify.siteAssigned(await R.findById(mineRow.id));
+    assert.equal(texts.length, 2);
+    ok(step);
+
+    step = "day-before reminder goes out once, from 10 a.m. Central";
+    const remindDay = addDays(today, 1);
+    const [ins] = await pool.query(
+      `INSERT INTO reservations (code, manage_token, status, first_name, last_name, email, phone, sms_opt_in, arrival, departure, nights,
+        rig_length_ft, needs_sewer, rate_type, amount_cents, payment_method, policy_accepted_at, confirmed_at)
+       VALUES ('T-REMIND', ?, 'confirmed', 'Rem', 'Inder', 'test@example.com', '(308) 555-0102', 1, ?, ?, 1, 30, 1, 'regular', 4000, 'at_arrival', UTC_TIMESTAMP(), UTC_TIMESTAMP())`,
+      [require("crypto").randomBytes(32).toString("base64url"), remindDay, addDays(remindDay, 1)],
+    );
+    created.push(ins.insertId);
+    texts.length = 0;
+    const tenAm = new Date(`${today}T16:30:00Z`); // 10:30/11:30 a.m. Central
+    const early7 = new Date(`${today}T12:00:00Z`); // 6/7 a.m. Central
+    assert.equal(await notify.sendDueReminders(early7), 0);
+    await notify.sendDueReminders(tenAm);
+    await notify.sendDueReminders(tenAm);
+    const mineTexts = texts.filter((t) => t.to === "+13085550102");
+    assert.equal(mineTexts.length, 1);
+    assert.match(mineTexts[0].body, /see you tomorrow/);
+    assert.match(mineTexts[0].body, /\$40\.00 due at check-in/);
+    ok(step);
+
+    step = "staff login: temporary password, must change, wrong password refused";
+    const staffUser = await users.create({ role: "staff", email: "staff-test@example.com", firstName: "Front", lastName: "Desk" });
+    const temp = auth.temporaryPassword();
+    assert.match(temp, /^[a-z2-9]{4}-[a-z2-9]{4}-[a-z2-9]{4}$/);
+    await auth.setPassword(staffUser.id, temp, { mustChange: true });
+    const login = await auth.staffLogin("Staff-Test@example.com", temp);
+    assert.deepEqual(login, { userId: staffUser.id, role: "staff", mustChange: true });
+    assert.equal(await auth.staffLogin("staff-test@example.com", "wrong-password"), null);
+    assert.equal(await auth.staffLogin(ACCT, "anything"), null); // guests can't password-login
+    await users.update(staffUser.id, { active: false });
+    assert.equal(await auth.staffLogin("staff-test@example.com", temp), null);
+    ok(step);
+
+    step = "check-in and stats";
+    await pool.query("UPDATE reservations SET checked_in_at = UTC_TIMESTAMP(), checked_in_by = 'test' WHERE id = ?", [mineRow.id]);
+    const month = night4.slice(0, 7);
+    const st = await stats.summary(pool, { fromMonth: month, toMonth: addDays(night4, 10).slice(0, 7) });
+    assert.ok(st.totals.siteNights >= 5);
+    assert.ok(st.totals.stays >= 3);
+    assert.ok(st.monthly.length >= 1);
+    assert.equal(st.monthly.reduce((a, m) => a + m.siteNights, 0), st.totals.siteNights);
+    ok(step);
+    fakeStripe.isConfigured = () => true;
+
     console.log("\nAll integration checks passed.");
   } catch (error) {
     console.error(`\n✘ FAILED: ${step}\n`, error);
     process.exitCode = 1;
   } finally {
-    const [extra] = await pool.query("SELECT id FROM reservations WHERE email = 'test@example.com'");
+    const [extra] = await pool.query("SELECT id FROM reservations WHERE email IN ('test@example.com', ?)", [ACCT]);
     const ids = [...new Set([...created, ...extra.map((e) => e.id)])];
-    if (ids.length) await pool.query("DELETE FROM reservations WHERE id IN (?)", [ids]);
+    if (ids.length) {
+      await pool.query("DELETE FROM messages WHERE reservation_id IN (?)", [ids]);
+      await pool.query("DELETE FROM reservations WHERE id IN (?)", [ids]);
+    }
+    const [testUsers] = await pool.query("SELECT id FROM users WHERE email IN (?, 'staff-test@example.com')", [ACCT]);
+    const uids = testUsers.map((u) => u.id);
+    if (uids.length) {
+      await pool.query("DELETE FROM login_tokens WHERE user_id IN (?)", [uids]);
+      await pool.query("DELETE FROM sessions WHERE user_id IN (?)", [uids]);
+      await pool.query("DELETE FROM messages WHERE user_id IN (?)", [uids]);
+      await pool.query("DELETE FROM users WHERE id IN (?)", [uids]);
+    }
     console.log(`Cleaned up ${ids.length} test reservations.`);
     await pool.end();
   }

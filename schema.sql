@@ -45,3 +45,63 @@ CREATE TABLE IF NOT EXISTS stripe_events (
   type        VARCHAR(100) NOT NULL,
   received_at DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- People who can log in. Owners and staff use a password; guests log in with
+-- a one-time link emailed to them. Accounts are created from the admin page.
+CREATE TABLE IF NOT EXISTS users (
+  id                   INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  role                 ENUM('owner','staff','guest') NOT NULL,
+  email                VARCHAR(254) NOT NULL,
+  first_name           VARCHAR(80)  NOT NULL,
+  last_name            VARCHAR(80)  NOT NULL,
+  phone                VARCHAR(32)  NULL,
+  rig_length_ft        SMALLINT UNSIGNED NULL,
+  needs_sewer          TINYINT(1)   NULL,
+  sms_opt_in           TINYINT(1)   NOT NULL DEFAULT 0,
+  password_hash        VARCHAR(100) NULL,
+  must_change_password TINYINT(1)   NOT NULL DEFAULT 0,
+  active               TINYINT(1)   NOT NULL DEFAULT 1,
+  created_by           INT UNSIGNED NULL,
+  last_login_at        DATETIME     NULL,
+  created_at           DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at           DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_email (email)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- One-time login links (only a SHA-256 hash of the link's secret is stored).
+CREATE TABLE IF NOT EXISTS login_tokens (
+  token_hash CHAR(64)     NOT NULL PRIMARY KEY,
+  user_id    INT UNSIGNED NOT NULL,
+  purpose    ENUM('login','invite') NOT NULL,
+  expires_at DATETIME     NOT NULL,
+  used_at    DATETIME     NULL,
+  created_at DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  KEY idx_user (user_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- Logged-in sessions (only a hash of the cookie is stored). user_id NULL =
+-- the built-in owner login from ADMIN_USERNAME / ADMIN_PASSWORD_HASH.
+CREATE TABLE IF NOT EXISTS sessions (
+  id_hash    CHAR(64)     NOT NULL PRIMARY KEY,
+  user_id    INT UNSIGNED NULL,
+  role       ENUM('owner','staff','guest') NOT NULL,
+  expires_at DATETIME     NOT NULL,
+  created_at DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  KEY idx_user (user_id),
+  KEY idx_expires (expires_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- Every text/email the app tried to send (for the admin page and to avoid
+-- sending the same reminder twice).
+CREATE TABLE IF NOT EXISTS messages (
+  id             INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  reservation_id INT UNSIGNED NULL,
+  user_id        INT UNSIGNED NULL,
+  channel        ENUM('sms','email') NOT NULL,
+  kind           VARCHAR(40)  NOT NULL,
+  recipient      VARCHAR(254) NOT NULL,
+  status         ENUM('sent','failed','skipped') NOT NULL,
+  detail         VARCHAR(500) NULL,
+  created_at     DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  KEY idx_reservation (reservation_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;

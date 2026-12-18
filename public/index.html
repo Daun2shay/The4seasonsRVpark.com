@@ -46,6 +46,7 @@
         <a href="#photos">Photos</a>
         <a href="#location">Location</a>
         <a class="nav__phone" href="tel:+13089624168">(308) 962-4168</a>
+        <a href="/account" id="nav-account">My stays</a>
         <a class="btn btn--small" href="#reserve">Reserve</a>
       </nav>
     </div>
@@ -166,6 +167,7 @@
 
             <fieldset id="step-guest" disabled>
               <legend>2. Your details</legend>
+              <p class="signed-in" id="signed-in" hidden></p>
               <div class="row">
                 <label>First name<input type="text" name="firstName" autocomplete="given-name" maxlength="80" required></label>
                 <label>Last name<input type="text" name="lastName" autocomplete="family-name" maxlength="80" required></label>
@@ -177,6 +179,7 @@
               <label>Anything we should know? <span class="optional">(optional)</span>
                 <textarea name="notes" rows="2" maxlength="500" placeholder="Arrival time, slide-outs, pets…"></textarea>
               </label>
+              <label class="check check--light"><input type="checkbox" name="smsOptIn"> <span>Text me about this stay: confirmation, a reminder the day before, and my site number. <span class="optional">Msg &amp; data rates may apply. Reply STOP to opt out.</span></span></label>
 
               <div class="policy" id="policy">
                 <strong>Cancellation policy</strong>

@@ -222,3 +222,17 @@ input[aria-invalid=true] { border-color: var(--danger); }
 .spinner { width: 22px; height: 22px; border: 3px solid var(--line); border-top-color: var(--pine-2); border-radius: 50%; animation: spin 0.8s linear infinite; display: inline-block; vertical-align: middle; margin-right: 8px; }
 @keyframes spin { to { transform: rotate(360deg); } }
 .actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 18px; }
+
+/* Accounts */
+.signed-in { background: var(--moss); border-radius: 10px; padding: 10px 14px; font-size: .92rem; margin: 0 0 14px; }
+.check--light { font-weight: 400; font-size: .92rem; margin: 0 0 16px; }
+.check--light .optional { display: block; color: var(--muted); font-size: .84rem; }
+.stay-list { list-style: none; padding: 0; margin: 0; }
+.stay-list li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 16px; align-items: center; padding: 14px 0; border-top: 1px solid var(--line); }
+.stay-list li:first-child { border-top: 0; }
+.stay-list .sub { display: block; color: var(--muted); font-size: .88rem; }
+.account-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; }
+.narrow > .card + .card { margin-top: 24px; }
+.muted-text { color: var(--muted); font-size: .9rem; }
+.banner-msg { background: #fff6e0; border: 1px solid #f0d58a; border-radius: 10px; padding: 10px 14px; }
+.h3 { font-size: 1.2rem; margin: 18px 0 8px; }

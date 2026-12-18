@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>My stays | The 4 Seasons RV Park</title>
+  <link rel="stylesheet" href="/assets/css/site.css">
+  <script src="/assets/js/account.js" defer></script>
+</head>
+<body class="page">
+  <header class="topbar">
+    <div class="wrap topbar__inner">
+      <a class="brand" href="/">
+        <span class="brand__mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+        <span class="brand__name">The 4 Seasons <small>RV Park</small></span>
+      </a>
+      <nav class="nav">
+        <a class="nav__phone" href="tel:+13089624168">(308) 962-4168</a>
+        <button class="btn btn--small btn--outline" id="logout" hidden>Log out</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="page__main">
+    <div class="narrow">
+      <p class="center" id="loading"><span class="spinner"></span>Loading…</p>
+
+      <!-- Not logged in -->
+      <div id="login-view" hidden>
+        <form class="card" id="login-form">
+          <h1>My stays</h1>
+          <p class="banner-msg" id="link-expired" hidden>That login link has expired or was already used. Enter your email for a new one.</p>
+          <p>Enter the email on your account and we'll send you a link to log in. No password needed.</p>
+          <label>Email<input type="email" name="email" autocomplete="email" required></label>
+          <p class="form-error" id="login-error" role="alert" hidden></p>
+          <button class="btn btn--block" type="submit">Email me a login link</button>
+          <p class="muted-text" id="sent" hidden></p>
+          <p class="muted-text">Don't have an account? The park sets them up: just ask at the front desk or call (308) 962-4168. You can always manage a single booking from the link in its confirmation email.</p>
+        </form>
+      </div>
+
+      <!-- Logged in -->
+      <div id="account-view" hidden>
+        <div class="card">
+          <div class="account-head">
+            <h1 id="hello">My stays</h1>
+            <a class="btn btn--small" href="/#reserve">Book a stay</a>
+          </div>
+          <h2 class="h3">Coming up</h2>
+          <ul class="stay-list" id="upcoming"></ul>
+        </div>
+
+        <div class="card">
+          <h2 class="h3">My details</h2>
+          <p class="muted-text">We fill these in for you when you book.</p>
+          <form id="profile-form">
+            <div class="row">
+              <label>First name<input type="text" name="firstName" maxlength="80" required></label>
+              <label>Last name<input type="text" name="lastName" maxlength="80" required></label>
+            </div>
+            <div class="row">
+              <label>Phone<input type="tel" name="phone" maxlength="20"></label>
+              <label>Email<input type="email" name="email" readonly></label>
+            </div>
+            <div class="row">
+              <label>Rig length (ft)<input type="number" name="rigLengthFt" min="10" max="100"></label>
+              <label>Sewer hookup
+                <select name="needsSewer"><option value="">—</option><option value="yes">I need sewer</option><option value="no">No sewer needed</option></select>
+              </label>
+            </div>
+            <label class="check check--light"><input type="checkbox" name="smsOptIn"> <span>Text me about my stays: confirmation, a reminder the day before, and my site number. <span class="optional">Msg &amp; data rates may apply. Reply STOP to opt out.</span></span></label>
+            <p class="form-error" id="profile-error" role="alert" hidden></p>
+            <button class="btn" type="submit">Save</button>
+            <span class="muted-text" id="saved" hidden>Saved.</span>
+          </form>
+          <p class="muted-text">To change your email, call us at (308) 962-4168.</p>
+        </div>
+
+        <div class="card">
+          <h2 class="h3">Past and cancelled stays</h2>
+          <ul class="stay-list" id="past"></ul>
+        </div>
+      </div>
+    </div>
+  </main>
+</body>
+</html>

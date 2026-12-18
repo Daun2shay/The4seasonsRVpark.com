@@ -258,6 +258,7 @@
       email: fd.get("email"),
       notes: fd.get("notes"),
       agreePolicy: fd.get("agreePolicy") === "on",
+      smsOptIn: fd.get("smsOptIn") === "on",
     };
     const missing = ["firstName", "lastName", "phone", "email"].filter((k) => !String(body[k] || "").trim());
     form.querySelectorAll("#step-guest input").forEach((i) => i.removeAttribute("aria-invalid"));
@@ -306,5 +307,33 @@
     viewMonth = m - 1;
     syncDateLimits();
     renderCalendar();
+    prefillFromAccount();
   })();
+
+  // Logged-in guests: fill in what we know (they can still change it).
+  async function prefillFromAccount() {
+    let me;
+    try { me = await api("/api/me"); } catch { return; }
+    if (!me.loggedIn || me.role !== "guest") return;
+    const p = me.profile;
+    const f = form.elements;
+    const set = (name, v) => { if (v && !f[name].value) f[name].value = v; };
+    set("firstName", p.firstName);
+    set("lastName", p.lastName);
+    set("phone", p.phone);
+    f.email.value = p.email;
+    f.email.readOnly = true;
+    if (p.smsOptIn) f.smsOptIn.checked = true;
+    if (p.rigLengthFt && !els.rig.value) els.rig.value = p.rigLengthFt;
+    if (p.needsSewer !== null && !form.querySelector('input[name="needsSewer"]:checked')) {
+      const radio = form.querySelector(`input[name="needsSewer"][value="${p.needsSewer ? "yes" : "no"}"]`);
+      radio.checked = true;
+      radio.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+    els.rig.dispatchEvent(new Event("input", { bubbles: true }));
+    const note = $("#signed-in");
+    note.textContent = `Booking as ${p.firstName} ${p.lastName} (${p.email}). This stay will show up in your account.`;
+    note.hidden = false;
+    $("#nav-account").textContent = "My account";
+  }
 })();
