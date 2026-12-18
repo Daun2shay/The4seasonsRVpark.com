@@ -14,6 +14,10 @@
   const state = { me: null, status: null, tab: "today", rows: [] };
   const panels = {}; // tab name -> loader
   const drawer = $("#drawer");
+  // The × always closes, even with required fields still empty.
+  $("#drawer-close").addEventListener("click", () => drawer.close());
+  // Enter in a field must not submit (and close) the panel.
+  $("#drawer-form").addEventListener("submit", (e) => e.preventDefault());
 
   async function api(path, options = {}) {
     const res = await fetch(path, { ...options, headers: { "Content-Type": "application/json" }, credentials: "same-origin" });
