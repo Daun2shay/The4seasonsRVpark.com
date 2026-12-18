@@ -25,7 +25,10 @@ Node.js 24 + Express + MySQL + Stripe Checkout + Resend email.
 - 38 pull-thru sites; 35 have sewer. Guests who need sewer can only take the
   35; the system books instantly while there's room each night.
 - Rigs 10–100 ft. Stays up to 180 nights, booked up to 365 days ahead.
-- Prices include tax: cheapest mix of $40/night, $180/week, $550/month.
+- Prices include tax: $40/night, $180/week, $550/month. A month is date to
+  date (the 7th to the 7th of the next month, however long that month is);
+  days left over use the cheapest mix of weeks and nights, never more than
+  another month.
   Passport America $20/night, Coast to Coast $32/night (never more than regular).
 - Guests pay in full at booking (Stripe Checkout). Free cancellation until
   24 hours before 3 p.m. check-in on the arrival day, with an automatic full
@@ -37,6 +40,20 @@ Node.js 24 + Express + MySQL + Stripe Checkout + Resend email.
   admin page marks these "due at check-in". Adding both Stripe keys (and
   restarting) switches new bookings to pay-online; existing reservations
   keep the way they were booked.
+
+### Staff, guests and texts
+
+- Staff log in at `/admin` with their email and password. Owners add staff
+  (who get a temporary password to change on first login) and guests (who get
+  an email link; guests never have passwords). The `ADMIN_USERNAME` /
+  `ADMIN_PASSWORD_HASH` login still works as a built-in owner. To make the
+  first owner login on the server:
+  `sudo systemd-run --quiet --wait --pipe -p User=fourseasons -p EnvironmentFile=/etc/fourseasons-demo.env -p WorkingDirectory=/srv/fourseasons-demo /usr/bin/node scripts/create-owner.js EMAIL FIRST LAST`
+- Texts go through Twilio only to guests who tick "Text me": booking
+  confirmation, a reminder from 10 a.m. the day before arrival, and the site
+  number when staff assign one. Set `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`
+  and `TWILIO_FROM` (or `TWILIO_MESSAGING_SERVICE_SID`). Every email and text
+  attempt is listed on the reservation in the admin page.
 
 ### Server
 

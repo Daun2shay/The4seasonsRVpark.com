@@ -206,7 +206,7 @@
         timeZone: "America/Chicago", weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit",
       });
       document.querySelectorAll(".policy-cutoff").forEach((el) => { el.textContent = `${cutoff} Central (24 hours before check-in)`; });
-      showQuote(`<div class="quote__total"><span>${q.nights} night${q.nights === 1 ? "" : "s"} · ${escapeHtml(q.rateLabel)}</span><strong>${money(q.totalCents)}</strong></div>
+      showQuote(`<div class="quote__total"><span>${q.breakdown && q.breakdown.includes("month") ? escapeHtml(q.breakdown) : `${q.nights} night${q.nights === 1 ? "" : "s"}`} · ${escapeHtml(q.rateLabel)}</span><strong>${money(q.totalCents)}</strong></div>
         <p>${longDate(q.arrival)} → ${longDate(q.departure)} · ${q.rigLengthFt} ft rig · ${q.needsSewer ? "sewer hookup" : "no sewer needed"} · tax included</p>
         <p>✓ Available — ${info.bookingMode === "pay" ? `free cancellation until ${escapeHtml(cutoff)}` : "pay at check-in, nothing charged now"}.</p>`);
       els.guest.disabled = !info.onlineBooking;

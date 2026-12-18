@@ -4,29 +4,48 @@ process.env.DB_PASSWORD ||= "test";
 process.env.DB_NAME ||= "test";
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { quote, regularPrice } = require("../lib/pricing");
+const { quote, addMonths } = require("../lib/pricing");
 const { zonedTime, nightsBetween, addDays, eachNight, isValidDate, todayIn } = require("../lib/dates");
 const R = require("../lib/reservations");
 
-test("regular pricing uses the cheapest mix of nightly, weekly, monthly", () => {
-  assert.equal(regularPrice(1), 4000);
-  assert.equal(regularPrice(4), 16000);
-  assert.equal(regularPrice(5), 18000); // 5 nights = cheaper as a week
-  assert.equal(regularPrice(7), 18000);
-  assert.equal(regularPrice(8), 22000);
-  assert.equal(regularPrice(14), 36000);
-  assert.equal(regularPrice(21), 54000);
-  assert.equal(regularPrice(22), 55000); // a month beats 3 weeks + 1 night
-  assert.equal(regularPrice(30), 55000);
-  assert.equal(regularPrice(31), 59000);
-  assert.equal(regularPrice(60), 110000);
+const price = (a, d, rate = "regular") => quote(a, d, rate).totalCents;
+
+test("short stays use the cheapest mix of nightly and weekly", () => {
+  assert.equal(price("2027-03-07", "2027-03-08"), 4000);
+  assert.equal(price("2027-03-07", "2027-03-11"), 16000);
+  assert.equal(price("2027-03-07", "2027-03-12"), 18000); // 5 nights = cheaper as a week
+  assert.equal(price("2027-03-07", "2027-03-14"), 18000);
+  assert.equal(price("2027-03-07", "2027-03-15"), 22000);
+  assert.equal(price("2027-03-07", "2027-03-28"), 54000); // 3 weeks
+  assert.equal(price("2027-03-07", "2027-03-29"), 55000); // never more than a month
+});
+
+test("a month is the same date next month, whatever its length", () => {
+  // the 7th to the 7th = 1 month, in 28-, 29-, 30- and 31-day months
+  for (const [a, d] of [["2027-02-07", "2027-03-07"], ["2028-02-07", "2028-03-07"], ["2027-04-07", "2027-05-07"], ["2027-01-07", "2027-02-07"]]) {
+    const q = quote(a, d, "regular");
+    assert.equal(q.totalCents, 55000, `${a} → ${d}`);
+    assert.equal(q.months, 1);
+    assert.equal(q.extraNights, 0);
+  }
+  // the 7th to the 14th of the next month = 1 month + 7 days (a week)
+  const q = quote("2027-01-07", "2027-02-14", "regular");
+  assert.deepEqual([q.months, q.extraNights, q.totalCents, q.breakdown], [1, 7, 73000, "1 month + 7 nights"]);
+  // a day short of a month is priced as days (capped at a month)
+  assert.equal(quote("2027-02-07", "2027-03-06", "regular").months, 0);
+  assert.equal(price("2027-01-07", "2027-04-07"), 165000); // 3 months
+  assert.equal(price("2027-01-07", "2027-04-09"), 173000); // 3 months + 2 nights
+  // month ends clamp: Jan 31 → Feb 28 is a month
+  assert.equal(addMonths("2027-01-31", 1), "2027-02-28");
+  assert.equal(addMonths("2028-01-31", 1), "2028-02-29");
+  assert.equal(quote("2027-01-31", "2027-02-28", "regular").months, 1);
 });
 
 test("membership rates are nightly but never more than regular", () => {
-  assert.equal(quote(3, "passport_america").totalCents, 6000);
-  assert.equal(quote(3, "coast_to_coast").totalCents, 9600);
-  assert.equal(quote(30, "coast_to_coast").totalCents, 55000); // capped at regular monthly
-  assert.throws(() => quote(3, "bogus"));
+  assert.equal(price("2027-03-07", "2027-03-10", "passport_america"), 6000);
+  assert.equal(price("2027-03-07", "2027-03-10", "coast_to_coast"), 9600);
+  assert.equal(price("2027-03-07", "2027-04-07", "coast_to_coast"), 55000); // capped at the month
+  assert.throws(() => quote("2027-03-07", "2027-03-10", "bogus"));
 });
 
 test("date helpers", () => {
