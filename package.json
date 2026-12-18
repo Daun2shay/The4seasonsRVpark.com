@@ -6,7 +6,7 @@
   "engines": { "node": ">=24" },
   "scripts": {
     "start": "node server.js",
-    "test": "node --test test/",
+    "test": "node --test \"test/**/*.test.js\"",
     "hash-password": "node -e \"require('bcryptjs').hash(process.argv[1], 12).then(console.log)\"",
     "format": "prettier --write --ignore-unknown \"public/robots.txt\" \"public/sitemap.xml\" \".gitignore\"",
     "format:check": "prettier --check --ignore-unknown \"public/robots.txt\" \"public/sitemap.xml\" \".gitignore\""
