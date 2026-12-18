@@ -111,7 +111,7 @@
       <div class="wrap">
         <p class="eyebrow">Reservations</p>
         <h2>Reserve your site</h2>
-        <p class="section__intro">Pick your dates, tell us about your rig, and pay securely online. We'll assign your pull-thru site when you arrive. Just passing through? You're welcome to pull in for the night without a reservation.</p>
+        <p class="section__intro">Pick your dates and tell us about your rig<span class="mode-pay" hidden>, then pay securely online</span><span class="mode-request" hidden> — no payment needed now, you'll pay when you check in</span>. We'll assign your pull-thru site when you arrive. Just passing through? You're welcome to pull in for the night without a reservation.</p>
 
         <div id="booking-offline" class="notice" hidden>
           Online booking is temporarily unavailable. Please call <a href="tel:+13089624168">(308) 962-4168</a> to reserve.
@@ -180,13 +180,15 @@
 
               <div class="policy" id="policy">
                 <strong>Cancellation policy</strong>
-                <p>Free cancellation until <span id="policy-cutoff">24 hours before check-in (3:00 p.m. on your arrival day)</span> — you'll get a full refund. If you cancel later or don't show up, the full stay is charged and non-refundable.</p>
+                <p class="mode-pay" hidden>Free cancellation until <span class="policy-cutoff">24 hours before check-in (3:00 p.m. on your arrival day)</span> — you'll get a full refund. If you cancel later or don't show up, the full stay is charged and non-refundable.</p>
+                <p class="mode-request" hidden>Nothing is charged now — you'll pay at check-in. If your plans change, please cancel by <span class="policy-cutoff">24 hours before check-in (3:00 p.m. on your arrival day)</span> so we can offer your site to another guest.</p>
                 <label class="check"><input type="checkbox" name="agreePolicy" required> I agree to the cancellation policy.</label>
               </div>
 
               <p class="form-error" id="form-error" role="alert" hidden></p>
-              <button class="btn btn--big btn--block" type="submit" id="pay-btn">Continue to secure payment</button>
-              <p class="secure">🔒 Payment is handled by Stripe. We never see your card number.</p>
+              <button class="btn btn--big btn--block" type="submit" id="pay-btn">Reserve my site</button>
+              <p class="secure mode-pay" hidden>🔒 Payment is handled by Stripe. We never see your card number.</p>
+              <p class="secure mode-request" hidden>No payment needed now. You'll pay at check-in.</p>
             </fieldset>
           </form>
         </div>

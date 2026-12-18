@@ -41,7 +41,7 @@
   const els = {
     arrival: $("#arrival"), departure: $("#departure"), rig: $("#rig"), rate: $("#rate"),
     rateHint: $("#rate-hint"), quote: $("#quote"), guest: $("#step-guest"), error: $("#form-error"),
-    pay: $("#pay-btn"), cutoff: $("#policy-cutoff"), grid: $("#cal-grid"), title: $("#cal-title"),
+    pay: $("#pay-btn"), grid: $("#cal-grid"), title: $("#cal-title"),
     prev: $("#cal-prev"), next: $("#cal-next"),
   };
 
@@ -205,10 +205,10 @@
       const cutoff = new Date(q.freeCancelUntil).toLocaleString("en-US", {
         timeZone: "America/Chicago", weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit",
       });
-      els.cutoff.textContent = `${cutoff} Central (24 hours before check-in)`;
+      document.querySelectorAll(".policy-cutoff").forEach((el) => { el.textContent = `${cutoff} Central (24 hours before check-in)`; });
       showQuote(`<div class="quote__total"><span>${q.nights} night${q.nights === 1 ? "" : "s"} · ${escapeHtml(q.rateLabel)}</span><strong>${money(q.totalCents)}</strong></div>
         <p>${longDate(q.arrival)} → ${longDate(q.departure)} · ${q.rigLengthFt} ft rig · ${q.needsSewer ? "sewer hookup" : "no sewer needed"} · tax included</p>
-        <p>✓ Available — free cancellation until ${escapeHtml(cutoff)}.</p>`);
+        <p>✓ Available — ${info.bookingMode === "pay" ? `free cancellation until ${escapeHtml(cutoff)}` : "pay at check-in, nothing charged now"}.</p>`);
       els.guest.disabled = !info.onlineBooking;
     } catch (err) {
       if (seq !== quoteSeq) return;
@@ -266,17 +266,21 @@
     if (!body.agreePolicy) return showError("Please accept the cancellation policy to continue.");
 
     els.pay.disabled = true;
-    els.pay.innerHTML = `<span class="spinner"></span> Starting secure payment…`;
+    els.pay.innerHTML = `<span class="spinner"></span> ${info.bookingMode === "pay" ? "Starting secure payment…" : "Reserving your site…"}`;
     try {
-      const { checkoutUrl } = await api("/api/reservations", { method: "POST", body: JSON.stringify(body) });
-      window.location.assign(checkoutUrl);
+      const result = await api("/api/reservations", { method: "POST", body: JSON.stringify(body) });
+      window.location.assign(result.checkoutUrl || result.reservationUrl);
     } catch (err) {
       showError(err.message);
       if (err.status === 409) { nights = {}; renderCalendar(); runQuote(); }
       els.pay.disabled = false;
-      els.pay.textContent = "Continue to secure payment";
+      els.pay.textContent = submitLabel();
     }
   });
+
+  function submitLabel() {
+    return info.bookingMode === "pay" ? "Continue to secure payment" : "Reserve my site — pay at check-in";
+  }
 
   function showError(msg) {
     els.error.textContent = msg;
@@ -293,6 +297,8 @@
       return;
     }
     if (!info.onlineBooking) $("#booking-offline").hidden = false;
+    document.querySelectorAll(info.bookingMode === "pay" ? ".mode-pay" : ".mode-request").forEach((el) => { el.hidden = false; });
+    els.pay.textContent = submitLabel();
     els.rig.min = info.minRigLengthFt;
     els.rig.max = info.maxRigLengthFt;
     const [y, m] = info.today.split("-").map(Number);

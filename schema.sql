@@ -17,6 +17,7 @@ CREATE TABLE IF NOT EXISTS reservations (
   needs_sewer           TINYINT(1)   NOT NULL,
   rate_type             ENUM('regular','passport_america','coast_to_coast') NOT NULL,
   amount_cents          INT UNSIGNED NOT NULL,
+  payment_method        ENUM('stripe','at_arrival') NOT NULL DEFAULT 'stripe',
   guest_notes           VARCHAR(500) NULL,
   policy_accepted_at    DATETIME     NOT NULL,
   hold_expires_at       DATETIME     NULL,

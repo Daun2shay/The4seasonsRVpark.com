@@ -29,7 +29,7 @@
     $("#logout").hidden = false;
     const s = await api("/api/admin/status");
     const notes = [];
-    if (!s.stripe) notes.push("Online payments are OFF (Stripe keys missing), so guests can't book online.");
+    if (!s.stripe) notes.push("Online payments are off: new reservations are pay at check-in.");
     else if (s.testMode) notes.push("Stripe is in TEST mode: no real cards are charged.");
     if (!s.email) notes.push("Email is off (Resend key missing): guests won't get confirmation emails.");
     $("#status-banner").hidden = !notes.length;
@@ -80,7 +80,7 @@
         <td>${r.rigLengthFt} ft</td>
         <td>${r.needsSewer ? "Yes" : "No"}</td>
         <td>${rateShort[r.rateType]}</td>
-        <td>${money(r.amountCents)}${r.refundCents ? `<span class="sub">refunded ${money(r.refundCents)}</span>` : ""}</td>
+        <td>${money(r.amountCents)}${r.paymentMethod === "at_arrival" ? `<span class="sub">due at check-in</span>` : r.refundCents ? `<span class="sub">refunded ${money(r.refundCents)}</span>` : `<span class="sub">paid online</span>`}</td>
         <td>${esc(r.siteNumber || "—")}</td>
         <td><span class="status status--${r.status}">${r.status}</span></td>
       </tr>`).join("") : `<tr><td class="empty" colspan="9">No reservations match.</td></tr>`;
@@ -105,11 +105,20 @@
       ["Arrive", `${shortDow(r.arrival)} 3:00 p.m.`], ["Depart", `${shortDow(r.departure)} 11:00 a.m.`],
       ["Nights", r.nights], ["Rig length", `${r.rigLengthFt} ft`], ["Sewer", r.needsSewer ? "Yes" : "No"],
       ["Rate", rateShort[r.rateType] + (r.rateType !== "regular" ? " — check membership card" : "")],
-      ["Paid", money(r.amountCents)], ["Refunded", r.refundCents ? money(r.refundCents) : "—"],
+      ...(r.paymentMethod === "at_arrival"
+        ? [["Payment", `${money(r.amountCents)} due at check-in`]]
+        : [["Paid online", money(r.amountCents)], ["Refunded", r.refundCents ? money(r.refundCents) : "—"]]),
       ["Free cancel until", when(r.freeCancelUntil)], ["Booked", when(r.confirmedAt || r.createdAt)],
-      ["Guest notes", r.guestNotes || "—"], ["Stripe payment", r.stripePaymentIntent || "—"],
+      ["Guest notes", r.guestNotes || "—"],
+      ...(r.paymentMethod === "at_arrival" ? [] : [["Stripe payment", r.stripePaymentIntent || "—"]]),
     ];
-    const cancelBox = r.status === "confirmed" ? `
+    const cancelBox = r.status === "confirmed" && r.paymentMethod === "at_arrival" ? `
+      <div class="cancel-box">
+        <strong>Cancel this reservation</strong>
+        <p class="muted">Pay at check-in: nothing was charged, so there's no refund to handle.</p>
+        <input type="hidden" name="refund" value="none">
+        <button type="button" class="btn btn--danger" id="d-cancel">Cancel reservation</button>
+      </div>` : r.status === "confirmed" ? `
       <div class="cancel-box">
         <strong>Cancel this reservation</strong>
         <p class="muted">Policy refund right now: ${r.cancelRefundCents ? money(r.cancelRefundCents) : "none (inside 24 hours)"}.</p>
@@ -137,8 +146,8 @@
       } catch (err) { showDrawerError(err); }
     });
     $("#d-cancel")?.addEventListener("click", async (e) => {
-      const refund = drawer.querySelector('input[name="refund"]:checked').value;
-      const label = { policy: "following the policy", full: "with a FULL refund", none: "with NO refund" }[refund];
+      const refund = (drawer.querySelector('input[name="refund"]:checked') || drawer.querySelector('input[name="refund"]')).value;
+      const label = r.paymentMethod === "at_arrival" ? "(nothing was charged)" : { policy: "following the policy", full: "with a FULL refund", none: "with NO refund" }[refund];
       if (!confirm(`Cancel ${r.code} for ${r.firstName} ${r.lastName} ${label}? The guest will be emailed.`)) return;
       e.target.disabled = true;
       try {

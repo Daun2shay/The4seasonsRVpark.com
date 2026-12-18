@@ -86,7 +86,8 @@ app.get("/api/info", (req, res) => {
     minRigLengthFt: p.minRigLengthFt,
     freeCancelHours: p.freeCancelHours,
     rates: { regular: REGULAR, passport_america: RATES.passport_america.nightly, coast_to_coast: RATES.coast_to_coast.nightly },
-    onlineBooking: stripe.isConfigured(),
+    onlineBooking: true,
+    bookingMode: R.bookingMode(),
   });
 });
 
@@ -141,7 +142,7 @@ app.post("/api/admin/logout", (req, res) => {
 app.use("/api/admin", auth.requireAdmin);
 
 app.get("/api/admin/status", (req, res) => {
-  res.json({ stripe: stripe.isConfigured(), email: mailer.isConfigured(), testMode: config.stripe.secretKey.startsWith("sk_test_") });
+  res.json({ stripe: stripe.isConfigured(), bookingMode: R.bookingMode(), email: mailer.isConfigured(), testMode: config.stripe.secretKey.startsWith("sk_test_") });
 });
 
 function adminView(r) {
@@ -239,7 +240,7 @@ app.use((err, req, res, next) => {
 migrate()
   .then(() => {
     app.listen(config.port, "127.0.0.1", () => {
-      console.log(`4 Seasons RV Park app on 127.0.0.1:${config.port} (payments ${stripe.isConfigured() ? "on" : "OFF"}, email ${mailer.isConfigured() ? "on" : "off"})`);
+      console.log(`4 Seasons RV Park app on 127.0.0.1:${config.port} (booking: ${R.bookingMode() === "pay" ? "pay online" : "pay at check-in"}, email ${mailer.isConfigured() ? "on" : "off"})`);
     });
   })
   .catch((error) => {

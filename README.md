@@ -31,6 +31,12 @@ Node.js 24 + Express + MySQL + Stripe Checkout + Resend email.
   24 hours before 3 p.m. check-in on the arrival day, with an automatic full
   refund; after that, no refund. The admin can override.
 - A site is held for 31 minutes while the guest is on the Stripe page.
+- **Pay at check-in mode:** while the Stripe keys are empty, online payment
+  is off. Reservations are booked right away with nothing charged; the guest
+  pays at check-in and is asked to cancel at least 24 hours ahead. The
+  admin page marks these "due at check-in". Adding both Stripe keys (and
+  restarting) switches new bookings to pay-online; existing reservations
+  keep the way they were booked.
 
 ### Server
 

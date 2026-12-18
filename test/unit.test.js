@@ -66,6 +66,18 @@ test("guest refund follows the policy", () => {
   assert.equal(late.cancelRefundCents, 0);
 });
 
+test("pay-at-check-in reservations never show a refund", () => {
+  const r = {
+    code: "4S-TEST", status: "confirmed", first_name: "A", last_name: "B", email: "a@b.co", phone: "1",
+    arrival: "2027-01-15", departure: "2027-01-17", nights: 2, rig_length_ft: 40, needs_sewer: 0,
+    rate_type: "regular", amount_cents: 8000, payment_method: "at_arrival", refund_cents: 0, cancelled_at: null,
+  };
+  const v = R.publicView(r, new Date("2027-01-10T12:00:00Z"));
+  assert.equal(v.paymentMethod, "at_arrival");
+  assert.equal(v.canCancel, true);
+  assert.equal(v.cancelRefundCents, 0);
+});
+
 test("stay validation", () => {
   const today = todayIn("America/Chicago");
   const ok = { arrival: addDays(today, 3), departure: addDays(today, 5), rigLengthFt: 42, needsSewer: true, rateType: "regular" };

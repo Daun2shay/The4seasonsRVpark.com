@@ -130,6 +130,41 @@ async function run() {
     await lastPending();
     ok(step);
 
+    step = "pay-at-check-in mode (no Stripe keys): booked right away, nothing charged";
+    fakeStripe.isConfigured = () => false;
+    const night3 = addDays(night, 20);
+    const res = await book({ arrival: night3, departure: addDays(night3, 2), needsSewer: false });
+    assert.match(res.reservationUrl, /^\/reservation\/[A-Za-z0-9_-]{43}\?new=1$/);
+    const req = await lastPending();
+    assert.equal(req.status, "confirmed");
+    assert.equal(req.payment_method, "at_arrival");
+    assert.equal(req.hold_expires_at, null);
+    assert.equal(req.stripe_session_id, null);
+    assert.equal(R.publicView(req).cancelRefundCents, 0);
+    ok(step);
+
+    step = "pay-at-check-in reservations count toward the 38 sites";
+    for (let i = 0; i < 37; i++) await insertConfirmed({ arrival: night3, departure: addDays(night3, 1), sewer: false });
+    await assert.rejects(book({ arrival: night3, departure: addDays(night3, 1), needsSewer: false }), (e) => e.status === 409);
+    ok(step);
+
+    step = "cancelling a pay-at-check-in reservation never calls Stripe";
+    const refundsBefore = calls.refunds.length;
+    const c1 = await R.cancel(req, { by: "guest", refund: "policy" });
+    assert.equal(c1.status, "cancelled");
+    assert.equal(c1.refund_cents, 0);
+    assert.equal(calls.refunds.length, refundsBefore);
+    ok(step);
+
+    step = "admin 'full refund' on a pay-at-check-in reservation still refunds nothing";
+    await book({ arrival: addDays(night3, 5), departure: addDays(night3, 6), needsSewer: true });
+    const req2 = await lastPending();
+    const c2 = await R.cancel(req2, { by: "admin", refund: "full" });
+    assert.equal(c2.refund_cents, 0);
+    assert.equal(calls.refunds.length, refundsBefore);
+    fakeStripe.isConfigured = () => true;
+    ok(step);
+
     console.log("\nAll integration checks passed.");
   } catch (error) {
     console.error(`\n✘ FAILED: ${step}\n`, error);
