@@ -55,6 +55,7 @@ h3 { font-size: 1.2rem; }
 .topbar { position: sticky; top: 0; z-index: 50; background: rgba(255,255,255,.95); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
 .topbar__inner { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 64px; }
 .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--ink); }
+.brand__logo { width: 46px; height: 46px; flex: none; border-radius: 50%; }
 .brand__mark { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; width: 30px; height: 30px; transform: rotate(45deg); }
 .brand__mark i { border-radius: 4px; }
 .brand__mark i:nth-child(1) { background: var(--spring); }
@@ -207,6 +208,8 @@ input[aria-invalid=true] { border-color: var(--danger); }
 .footer a { color: #fff; }
 .footer__inner { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 18px; }
 .footer__credit { opacity: .7; }
+.footer__inner { align-items: center; }
+.footer__logo { width: 96px; height: 96px; border-radius: 50%; background: #fff; }
 
 /* ---------- reservation + admin pages */
 .page { min-height: 100vh; background: var(--sand); }
