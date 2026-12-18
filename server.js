@@ -3,7 +3,7 @@
 const path = require("path");
 const express = require("express");
 const helmet = require("helmet");
-const rateLimit = require("express-rate-limit");
+const { rateLimit } = require("express-rate-limit");
 
 const config = require("./lib/config");
 const { pool, migrate } = require("./lib/db");
