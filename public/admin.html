@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Reservations admin | The 4 Seasons RV Park</title>
+  <link rel="stylesheet" href="/assets/css/site.css">
+  <link rel="stylesheet" href="/assets/css/admin.css">
+  <script src="/assets/js/admin.js" defer></script>
+</head>
+<body class="page">
+  <header class="topbar">
+    <div class="wrap topbar__inner">
+      <a class="brand" href="/">
+        <span class="brand__mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+        <span class="brand__name">The 4 Seasons <small>Reservations admin</small></span>
+      </a>
+      <nav class="nav"><button class="btn btn--small btn--outline" id="logout" hidden>Log out</button></nav>
+    </div>
+  </header>
+
+  <main class="page__main">
+    <section class="narrow" id="login-view" hidden>
+      <form class="card" id="login-form">
+        <h1>Admin login</h1>
+        <label>Username<input type="text" name="username" autocomplete="username" required></label>
+        <label>Password<input type="password" name="password" autocomplete="current-password" required></label>
+        <p class="form-error" id="login-error" role="alert" hidden></p>
+        <button class="btn btn--block" type="submit">Log in</button>
+      </form>
+    </section>
+
+    <section class="wrap" id="admin-view" hidden>
+      <div class="banner" id="status-banner" hidden></div>
+
+      <div class="card">
+        <div class="admin-head">
+          <h2>Sites booked — next 30 nights</h2>
+          <p class="muted" id="occ-legend"></p>
+        </div>
+        <div class="occ" id="occ"></div>
+      </div>
+
+      <div class="card">
+        <div class="admin-head">
+          <h2>Reservations</h2>
+          <div class="filters">
+            <select id="f-status" aria-label="Show">
+              <option value="active">Upcoming &amp; current</option>
+              <option value="past">Past stays</option>
+              <option value="cancelled">Cancelled</option>
+              <option value="pending">Unpaid (in checkout)</option>
+              <option value="expired">Unpaid (abandoned)</option>
+              <option value="all">All</option>
+            </select>
+            <input type="date" id="f-date" aria-label="On site this night">
+            <input type="search" id="f-q" placeholder="Name, email, phone or code" aria-label="Search">
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="table">
+            <thead>
+              <tr><th>Code</th><th>Guest</th><th>Stay</th><th>Rig</th><th>Sewer</th><th>Rate</th><th>Paid</th><th>Site</th><th>Status</th></tr>
+            </thead>
+            <tbody id="rows"></tbody>
+          </table>
+        </div>
+        <p class="muted" id="count"></p>
+      </div>
+    </section>
+  </main>
+
+  <dialog class="drawer" id="drawer">
+    <form method="dialog" class="drawer__inner" id="drawer-form">
+      <button class="drawer__close" value="close" aria-label="Close">×</button>
+      <div id="drawer-body"></div>
+    </form>
+  </dialog>
+</body>
+</html>

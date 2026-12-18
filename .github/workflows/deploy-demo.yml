@@ -3,7 +3,8 @@ name: Deploy demo
 # Pushes to the "demo" branch go to https://demo.the4seasonsrvpark.com
 # (password protected). The production site is deployed only from "main"
 # by deploy.yml; this workflow uses a separate key (DEMO_DEPLOY_SSH_KEY)
-# that the server locks to the demo folder, so it cannot touch production.
+# that the server locks to /srv/fourseasons-demo, so it cannot touch
+# production.
 
 on:
   push:
@@ -21,6 +22,25 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Unit tests
+        run: |
+          npm ci --no-audit --no-fund
+          npm test
+
+      - name: Collect the files the app needs
+        # Only these are shipped; everything else stays in GitHub.
+        run: |
+          mkdir -p app
+          cp server.js schema.sql package.json package-lock.json app/
+          cp 403.html 404.html 500.html 502.html 503.html app/
+          cp -r lib public scripts app/
+          echo "Shipping:"; find app -type f | sort
+
       - name: Set up SSH
         run: |
           install -m 700 -d ~/.ssh
@@ -28,14 +48,18 @@ jobs:
           chmod 600 ~/.ssh/deploy_key
           echo "${{ secrets.DEPLOY_KNOWN_HOSTS }}" > ~/.ssh/known_hosts
 
-      - name: Sync files to the demo folder
-        # The demo key is locked to /var/www/demo.the4seasonsrvpark.com on
-        # the server, so the destination is relative to that folder.
+      - name: Sync code to the server
+        # The key is locked to /srv/fourseasons-demo, so the destination is
+        # relative to that folder. node_modules is installed on the server.
         run: |
-          rsync -rlvz --delete --chmod=D755,F644 \
-            --exclude='.git/' --exclude='.github/' \
-            --exclude='README.md' --exclude='.prettierrc' --exclude='.prettierignore' \
-            --exclude='package.json' --exclude='package-lock.json' --exclude='node_modules/' \
-            --exclude='.gitignore' \
+          rsync -rlvz --delete --chmod=D2750,F640 \
+            --exclude='node_modules/' --exclude='.deployed' \
             -e "ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes" \
-            ./ deploy@ssh.camerongroves.com:./
+            app/ deploy@ssh.camerongroves.com:./
+
+      - name: Tell the server the deploy is complete
+        # Writing .deployed makes the server run npm ci and restart the app.
+        run: |
+          echo "${GITHUB_SHA} $(date -u +%Y-%m-%dT%H:%M:%SZ)" > .deployed
+          rsync -v --chmod=F640 -e "ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes" \
+            .deployed deploy@ssh.camerongroves.com:./.deployed

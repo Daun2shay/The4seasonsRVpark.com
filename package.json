@@ -1,8 +1,25 @@
 {
+  "name": "the4seasonsrvpark",
   "private": true,
+  "description": "The 4 Seasons RV Park website and online reservations",
+  "main": "server.js",
+  "engines": { "node": ">=24" },
   "scripts": {
-    "format": "prettier --write --ignore-unknown \"robots.txt\" \"sitemap.xml\" \".gitignore\"",
-    "format:check": "prettier --check --ignore-unknown \"robots.txt\" \"sitemap.xml\" \".gitignore\""
+    "start": "node server.js",
+    "test": "node --test test/",
+    "hash-password": "node -e \"require('bcryptjs').hash(process.argv[1], 12).then(console.log)\"",
+    "format": "prettier --write --ignore-unknown \"public/robots.txt\" \"public/sitemap.xml\" \".gitignore\"",
+    "format:check": "prettier --check --ignore-unknown \"public/robots.txt\" \"public/sitemap.xml\" \".gitignore\""
+  },
+  "dependencies": {
+    "bcryptjs": "^3.0.2",
+    "dotenv": "^17.2.0",
+    "express": "^5.1.0",
+    "express-rate-limit": "^8.1.0",
+    "helmet": "^8.1.0",
+    "mysql2": "^3.14.1",
+    "resend": "^6.43.2",
+    "stripe": "^18.2.1"
   },
   "devDependencies": {
     "@prettier/plugin-xml": "^3.4.2",
