@@ -11,6 +11,9 @@ concurrency:
 
 jobs:
   deploy:
+    # Production deploys only from main (so "Run workflow" on another
+    # branch, such as demo, can never overwrite the live site).
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

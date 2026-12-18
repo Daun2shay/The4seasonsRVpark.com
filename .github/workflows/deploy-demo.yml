@@ -1,0 +1,41 @@
+name: Deploy demo
+
+# Pushes to the "demo" branch go to https://demo.the4seasonsrvpark.com
+# (password protected). The production site is deployed only from "main"
+# by deploy.yml; this workflow uses a separate key (DEMO_DEPLOY_SSH_KEY)
+# that the server locks to the demo folder, so it cannot touch production.
+
+on:
+  push:
+    branches: [ "demo" ]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-demo
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/demo'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up SSH
+        run: |
+          install -m 700 -d ~/.ssh
+          echo "${{ secrets.DEMO_DEPLOY_SSH_KEY }}" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          echo "${{ secrets.DEPLOY_KNOWN_HOSTS }}" > ~/.ssh/known_hosts
+
+      - name: Sync files to the demo folder
+        # The demo key is locked to /var/www/demo.the4seasonsrvpark.com on
+        # the server, so the destination is relative to that folder.
+        run: |
+          rsync -rlvz --delete --chmod=D755,F644 \
+            --exclude='.git/' --exclude='.github/' \
+            --exclude='README.md' --exclude='.prettierrc' --exclude='.prettierignore' \
+            --exclude='package.json' --exclude='package-lock.json' --exclude='node_modules/' \
+            --exclude='.gitignore' \
+            -e "ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes" \
+            ./ deploy@ssh.camerongroves.com:./
