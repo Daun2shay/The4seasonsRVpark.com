@@ -18,7 +18,7 @@
   async function api(path, options = {}) {
     const res = await fetch(path, { ...options, headers: { "Content-Type": "application/json" }, credentials: "same-origin" });
     const data = await res.json().catch(() => ({}));
-    if (res.status === 401 && !path.endsWith("/login")) { showView("login"); throw new Error("login"); }
+    if (data.needLogin) { showView("login"); throw new Error("login"); }
     if (!res.ok) throw new Error(data.error || "Request failed");
     return data;
   }

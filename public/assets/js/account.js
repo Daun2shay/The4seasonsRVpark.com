@@ -8,7 +8,7 @@
   async function api(path, options = {}) {
     const res = await fetch(path, { ...options, headers: { "Content-Type": "application/json" }, credentials: "same-origin" });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) { const e = new Error(data.error || "Something went wrong."); e.status = res.status; throw e; }
+    if (!res.ok) { const e = new Error(data.error || "Something went wrong."); e.status = res.status; e.needLogin = !!data.needLogin; throw e; }
     return data;
   }
 
@@ -88,7 +88,7 @@
       fillProfile(r.profile);
       $("#saved").hidden = false;
     } catch (err) {
-      if (err.status === 401) return showLogin();
+      if (err.needLogin) return showLogin();
       $("#profile-error").textContent = err.message;
       $("#profile-error").hidden = false;
     }

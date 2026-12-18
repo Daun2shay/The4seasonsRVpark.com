@@ -162,7 +162,7 @@ app.post("/api/logout", wrap(async (req, res) => {
 // Owner / staff password login.
 app.post("/api/staff/login", loginLimiter, wrap(async (req, res) => {
   const result = await auth.staffLogin(req.body?.login, req.body?.password);
-  if (!result) return res.status(401).json({ error: "Wrong email or password." });
+  if (!result) return res.status(400).json({ error: "Wrong email or password." });
   await auth.createSession(res, result);
   res.json({ ok: true, role: result.role, mustChangePassword: !!result.mustChange });
 }));
@@ -492,9 +492,23 @@ app.post("/api/admin/users/:id/reset-password", auth.requireOwner, wrap(async (r
 
 // ------------------------------------------------------------------ pages
 const pub = path.join(__dirname, "public");
-app.get("/reservation/:token", (req, res) => res.sendFile(path.join(pub, "reservation.html")));
-app.get("/admin", (req, res) => res.sendFile(path.join(pub, "admin.html")));
-app.get("/account", (req, res) => res.sendFile(path.join(pub, "account.html")));
+const fs = require("fs");
+// Pages link their scripts and styles with ?v=<start time>, so after every
+// deploy browsers load the new files instead of an old cached copy.
+const BUILD = Date.now().toString(36);
+const pageCache = new Map();
+function sendPage(res, file) {
+  if (!pageCache.has(file)) {
+    const html = fs.readFileSync(path.join(pub, file), "utf8")
+      .replace(/(\/assets\/(?:js|css)\/[\w.-]+\.(?:js|css))"/g, `$1?v=${BUILD}"`);
+    pageCache.set(file, html);
+  }
+  res.set("Cache-Control", "no-cache").type("html").send(pageCache.get(file));
+}
+app.get(["/", "/index.html"], (req, res) => sendPage(res, "index.html"));
+app.get("/reservation/:token", (req, res) => sendPage(res, "reservation.html"));
+app.get(["/admin", "/admin.html"], (req, res) => sendPage(res, "admin.html"));
+app.get(["/account", "/account.html"], (req, res) => sendPage(res, "account.html"));
 // Pages, scripts and styles are re-checked on every visit (cheap 304s), so a
 // deploy shows up right away. Photos rarely change and are cached for a day.
 app.use(express.static(pub, {
