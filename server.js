@@ -223,7 +223,14 @@ app.post("/api/admin/reservations/:id/cancel", wrap(async (req, res) => {
 const pub = path.join(__dirname, "public");
 app.get("/reservation/:token", (req, res) => res.sendFile(path.join(pub, "reservation.html")));
 app.get("/admin", (req, res) => res.sendFile(path.join(pub, "admin.html")));
-app.use(express.static(pub, { extensions: ["html"], maxAge: "1h" }));
+// Pages, scripts and styles are re-checked on every visit (cheap 304s), so a
+// deploy shows up right away. Photos rarely change and are cached for a day.
+app.use(express.static(pub, {
+  extensions: ["html"],
+  setHeaders(res, filePath) {
+    res.set("Cache-Control", /\.(jpe?g|png|webp|svg|ico)$/i.test(filePath) ? "public, max-age=86400" : "no-cache");
+  },
+}));
 
 app.use("/api/", (req, res) => res.status(404).json({ error: "Not found." }));
 app.use((req, res) => res.status(404).sendFile(path.join(__dirname, "404.html")));
